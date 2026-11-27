@@ -40,6 +40,18 @@
     <button onclick="dlGcode()" style="font-weight:600">⬇ .gcode</button>
   </div>
   <textarea id="gc" rows="15" oninput="scanSongs()" placeholder="Upload a .mid or .gcode file above, or paste Bambu M1006 G-code here..."></textarea>
+  <div style="margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--border);font-size:0.88rem;line-height:1.55;opacity:0.85">
+    <h3 style="margin:0 0 0.5rem 0;font-size:1rem">How It Works</h3>
+    <ul style="margin:0 0 1rem 1.2rem;padding:0">
+      <li><b>G-Code → MIDI:</b> Drop or paste any Bambu Lab <code>M1006</code> melody (from A1, P1, X1, or H2 series) to preview and export a playable <code>.mid</code> file.</li>
+      <li><b>MIDI → G-Code:</b> Upload any <code>.mid</code> file to convert up to 3 simultaneous voices (<code>A/B/L</code>, <code>C/D/M</code>, <code>E/F/N</code>) into Bambu stepper-music G-code.</li>
+      <li><b>Transpose &amp; Speed:</b> Both controls update <b>Play</b>, <b>Copy</b>, and your <b>.mid / .gcode</b> downloads in real time.</li>
+    </ul>
+    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;opacity:0.75">
+      <span>100% client-side · No files ever leave your browser</span>
+      <a href="https://github.com/PurpleMoonieee-Real/Midi2GcodeShouldWork" target="_blank" style="color:inherit">View on GitHub ↗</a>
+    </div>
+  </div>
   <script>
     let actx = null, baseName = 'bambu_melody', songs = [], toastTimer = null;
     const vlq = n => { let b = [n & 127]; while (n >>= 7) b.unshift((n & 127) | 128); return b; };
@@ -177,7 +189,7 @@
         const t0 = pts.at(i), t1 = pts.at(i + 1), dur = Math.round((t1 - t0) / unit);
         if (dur <= 0) continue;
         const mid = (t0 + t1) / 2;
-        const ch = [0, 1, 2].map(v => assigned.find(n => n.v === v && n.start <= mid && n.end >= mid));
+        const ch = Array.of(0, 1, 2).map(v => assigned.find(n => n.v === v && n.start <= mid && n.end >= mid));
         const p = idx => ch.at(idx) ? Math.min(127, Math.max(1, ch.at(idx).p)) : 0;
         const vol = idx => ch.at(idx) ? 15 : 0;
         out.push('M1006 A' + p(0) + ' B' + dur + ' L' + vol(0) + ' C' + p(1) + ' D' + dur + ' M' + vol(1) + ' E' + p(2) + ' F' + dur + ' N' + vol(2));
