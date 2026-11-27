@@ -64,17 +64,31 @@
     drop.ondragleave = () => drop.classList.remove('over');
     drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files.item(0)); };
 
+      function autoTranspose() {
+      const nums = [...document.getElementById('gc').value.matchAll(/\b[ACE](\d+)/gi)]
+        .map(m => +m.at(1)).filter(n => n > 0);
+      if (!nums.length) return;
+      const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+      document.getElementById('tr').value = Math.round((64 - avg) / 12) * 12;
+    }
+
     function loadFile(file) {
       if (!file) return;
       baseName = file.name.replace(/\.[^.]+$/, '') || 'bambu_melody';
       const reader = new FileReader();
       if (/\.midi?$/i.test(file.name)) {
-        document.getElementById('tr').value = 12;
-        reader.onload = e => { document.getElementById('gc').value = midiToM1006(new Uint8Array(e.target.result)); scanSongs(); };
+        reader.onload = e => {
+          document.getElementById('gc').value = midiToM1006(new Uint8Array(e.target.result));
+          scanSongs();
+          autoTranspose();
+        };
         reader.readAsArrayBuffer(file);
       } else {
-        document.getElementById('tr').value = 12;
-        reader.onload = e => { document.getElementById('gc').value = e.target.result; scanSongs(); };
+        reader.onload = e => {
+          document.getElementById('gc').value = e.target.result;
+          scanSongs();
+          autoTranspose();
+        };
         reader.readAsText(file);
       }
     }
