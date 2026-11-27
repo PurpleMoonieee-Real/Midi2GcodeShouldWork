@@ -163,7 +163,7 @@
         }
       });
       notes.sort((a, b) => a.start - b.start || b.p - a.p);
-      const voices =, assigned = [];
+      const voices = Array.of(0, 0, 0), assigned = [];
       notes.forEach(nt => {
         let v = voices.findIndex(endT => endT <= nt.start + 15);
         if (v === -1) return;
