@@ -50,14 +50,19 @@
       applyTheme(dark);
     }
     applyTheme(localStorage.getItem('m1006_dark') === '1');
-    function copyGcode() {
-      const txt = document.getElementById('gc').value;
-      if (!txt) return;
-      navigator.clipboard.writeText(txt).then(() => {
-        const btn = document.getElementById('copyBtn');
-        btn.textContent = '✅ Copied!';
-        setTimeout(() => btn.textContent = '📋 Copy', 1500);
-      });
+    function shiftedGcode() {
+      const tr = +document.getElementById('tr').value;
+      const scale = (+document.getElementById('ms').value || 10) / 10;
+      return document.getElementById('gc').value.split(/\r?\n/).map(line => {
+        if (!/^M1006\b/i.test(line.trim()) || !/\bA\d+/i.test(line)) return line;
+        return line
+          .replace(/\b([ACE])(\d+)\b/gi, (full, ch, num) =>
+            +num > 0 ? ch.toUpperCase() + Math.min(127, Math.max(1, +num + tr)) : full
+          )
+          .replace(/\b([BDF])(\d+)\b/gi, (full, ch, num) =>
+            +num > 0 ? ch.toUpperCase() + Math.max(1, Math.round(+num * scale)) : full
+          );
+      }).join('\n');
     }
     const drop = document.getElementById('drop');
     drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
@@ -215,13 +220,8 @@
       tracks.forEach(d => bytes.push(0x4D, 0x54, 0x72, 0x6B, (d.length >> 24) & 255, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d));
       saveBlob(new Uint8Array(bytes), 'audio/midi', baseName + '.mid');
     }
-       function dlGcode() {
-      const tr = +document.getElementById('tr').value;
-      const shifted = document.getElementById('gc').value.replace(
-        /\b([ACE])(\d+)\b/gi,
-        (full, ch, num) => +num > 0 ? ch.toUpperCase() + Math.min(127, Math.max(1, +num + tr)) : full
-      );
-      saveBlob(shifted, 'text/plain', baseName + '.gcode');
+    function dlGcode() {
+      saveBlob(shiftedGcode(), 'text/plain', baseName + '.gcode');
     }
   </script>
 </body>
