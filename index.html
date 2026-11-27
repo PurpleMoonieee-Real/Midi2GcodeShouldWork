@@ -215,13 +215,13 @@
       tracks.forEach(d => bytes.push(0x4D, 0x54, 0x72, 0x6B, (d.length >> 24) & 255, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d));
       saveBlob(new Uint8Array(bytes), 'audio/midi', baseName + '.mid');
     }
-    function dlGcode() {
-      saveBlob(document.getElementById('gc').value, 'text/plain', baseName + '.gcode');
-    }
-    function saveBlob(data, type, name) {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([data], { type }));
-      a.download = name; a.click();
+       function dlGcode() {
+      const tr = +document.getElementById('tr').value;
+      const shifted = document.getElementById('gc').value.replace(
+        /\b([ACE])(\d+)\b/gi,
+        (full, ch, num) => +num > 0 ? ch.toUpperCase() + Math.min(127, Math.max(1, +num + tr)) : full
+      );
+      saveBlob(shifted, 'text/plain', baseName + '.gcode');
     }
   </script>
 </body>
