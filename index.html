@@ -3,30 +3,66 @@
 <head>
   <meta charset="utf-8">
   <title>Bambu Lab G-Code ⇄ MIDI Converter</title>
+  <style>
+    :root { --bg:#ffffff; --fg:#1f2328; --card:#f6f8fa; --border:#d0d7de; --btn:#f6f8fa; --btn-hover:#ebeff4; }
+    body.dark { --bg:#0d1117; --fg:#e6edf3; --card:#161b22; --border:#30363d; --btn:#21262d; --btn-hover:#30363d; }
+    body { font-family:system-ui,-apple-system,sans-serif; max-width:740px; margin:2rem auto; padding:0 1rem; background:var(--bg); color:var(--fg); transition:background .2s,color .2s; }
+    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; }
+    #drop { border:2px dashed var(--border); border-radius:8px; padding:1.1rem; text-align:center; margin-bottom:1rem; background:var(--card); transition:background .15s,border-color .15s; }
+    #drop.over { border-color:#2f81f7; }
+    .bar { margin-bottom:1rem; display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; }
+    button, select, input { background:var(--btn); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:6px 12px; font-size:0.9rem; }
+    button { cursor:pointer; }
+    button:hover { background:var(--btn-hover); }
+    textarea { width:100%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; box-sizing:border-box; background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:0.75rem; font-size:0.85rem; }
+  </style>
 </head>
-<body style="font-family:sans-serif;max-width:720px;margin:2rem auto;padding:0 1rem">
-  <h2>Bambu Lab M1006 G-Code ⇄ MIDI</h2>
-  <div id="drop" style="border:2px dashed #888;border-radius:8px;padding:1rem;text-align:center;margin-bottom:1rem;background:#f9f9f9">
-    <input id="fileIn" type="file" accept=".gcode,.gco,.txt,.mid,.midi" onchange="loadFile(this.files.item(0))">
-    <div style="font-size:0.85rem;color:#555;margin-top:0.4rem">Drag &amp; drop or choose a Bambu <b>.gcode / .txt</b> OR a <b>.mid / .midi</b> file</div>
+<body>
+  <div class="top">
+    <h2 style="margin:0">Bambu Lab M1006 G-Code ⇄ MIDI</h2>
+    <button id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
   </div>
-  <div style="margin-bottom:1rem;display:flex;flex-wrap:wrap;gap:0.75rem;align-items:center">
+  <div id="drop">
+    <input id="fileIn" type="file" accept=".gcode,.gco,.txt,.mid,.midi" onchange="loadFile(this.files.item(0))">
+    <div style="font-size:0.85rem;opacity:0.75;margin-top:0.45rem">Drag &amp; drop or choose a Bambu <b>.gcode / .txt</b> OR a <b>.mid / .midi</b> file</div>
+  </div>
+  <div class="bar">
     <label>Song: <select id="songSel"><option value="all">All M1006 Notes</option></select></label>
     <label>Transpose: <input id="tr" type="number" value="0" step="12" style="width:55px"></label>
     <label>Unit ms: <input id="ms" type="number" value="10" min="1" style="width:55px"></label>
-    <button onclick="playPreview()" style="padding:6px 12px">Play</button>
-    <button onclick="stopPreview()" style="padding:6px 12px">Stop</button>
-    <button onclick="dlMid()" style="padding:6px 12px;font-weight:bold">Download .mid</button>
-    <button onclick="dlGcode()" style="padding:6px 12px;font-weight:bold">Download .gcode</button>
+    <button onclick="playPreview()">▶ Play</button>
+    <button onclick="stopPreview()">⏹ Stop</button>
+    <button id="copyBtn" onclick="copyGcode()">📋 Copy</button>
+    <button onclick="dlMid()" style="font-weight:600">⬇ .mid</button>
+    <button onclick="dlGcode()" style="font-weight:600">⬇ .gcode</button>
   </div>
-  <textarea id="gc" rows="15" oninput="scanSongs()" placeholder="Upload a .mid or .gcode file above, or paste Bambu M1006 G-code here..." style="width:100%;font-family:monospace;box-sizing:border-box"></textarea>
+  <textarea id="gc" rows="15" oninput="scanSongs()" placeholder="Upload a .mid or .gcode file above, or paste Bambu M1006 G-code here..."></textarea>
   <script>
     let actx = null, baseName = 'bambu_melody', songs = [];
     const vlq = n => { let b = [n & 127]; while (n >>= 7) b.unshift((n & 127) | 128); return b; };
+    function applyTheme(dark) {
+      document.body.classList.toggle('dark', dark);
+      document.getElementById('themeBtn').textContent = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
+    }
+    function toggleTheme() {
+      const dark = !document.body.classList.contains('dark');
+      localStorage.setItem('m1006_dark', dark ? '1' : '0');
+      applyTheme(dark);
+    }
+    applyTheme(localStorage.getItem('m1006_dark') === '1');
+    function copyGcode() {
+      const txt = document.getElementById('gc').value;
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(() => {
+        const btn = document.getElementById('copyBtn');
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy', 1500);
+      });
+    }
     const drop = document.getElementById('drop');
-    drop.ondragover = e => { e.preventDefault(); drop.style.background = '#eef'; };
-    drop.ondragleave = () => { drop.style.background = '#f9f9f9'; };
-    drop.ondrop = e => { e.preventDefault(); drop.style.background = '#f9f9f9'; if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files.item(0)); };
+    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+    drop.ondragleave = () => drop.classList.remove('over');
+    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files.item(0)); };
 
     function loadFile(file) {
       if (!file) return;
