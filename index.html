@@ -69,7 +69,7 @@
       baseName = file.name.replace(/\.[^.]+$/, '') || 'bambu_melody';
       const reader = new FileReader();
       if (/\.midi?$/i.test(file.name)) {
-        document.getElementById('tr').value = -12;
+        document.getElementById('tr').value = 12;
         reader.onload = e => { document.getElementById('gc').value = midiToM1006(new Uint8Array(e.target.result)); scanSongs(); };
         reader.readAsArrayBuffer(file);
       } else {
