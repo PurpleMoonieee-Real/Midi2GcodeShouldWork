@@ -230,6 +230,14 @@ if (t - s >= 20) notes.push({ p: e.n, start: s, end: t });
 }
 });
 notes.sort((a, b) => a.start - b.start || b.p - a.p);
+            const gap = Math.max(10, +document.getElementById('ms').value || 10);
+      for (let i = 0; i < notes.length; i++) {
+        const nextSame = notes.find((nx, j) => j > i && nx.p === notes.at(i).p && nx.start >= notes.at(i).end - 15);
+        if (nextSame && nextSame.start - notes.at(i).start > gap * 2) {
+          notes.at(i).end = Math.min(notes.at(i).end, nextSame.start - gap);
+        }
+      }
+
 const voices = Array.of(0, 0, 0), assigned = [];
 notes.forEach(nt => {
 let v = voices.findIndex(endT => endT <= nt.start + 15);
@@ -290,15 +298,21 @@ document.getElementById('seek').value = 0;
 document.getElementById('timeTxt').textContent = '0:00 / ' + fmtTime(totalDur);
 }
 
-    function parseTrack(lines, pk, dk, vk, tr, ms) {
-      let spans = [], t = 0;
+      function parseTrack(lines, pk, dk, vk, tr, ms) {
+      let spans = [], t = 0, cur = null;
       lines.forEach(l => {
         const m = {};
         for (const x of l.matchAll(/([A-Z])(\d+)/gi)) m[x.at(1).toUpperCase()] = +x.at(2);
         const p = m[pk] ? Math.min(127, Math.max(0, m[pk] + tr)) : 0, d = (m[dk] || 0) * ms, v = m[vk] || 0;
-        if (p > 0 && v > 0 && d > 0) spans.push({ p, start: t, end: t + d });
+        if (p > 0 && v > 0) {
+          if (!cur || cur.p !== p) {
+            if (cur) { cur.end = t; spans.push(cur); }
+            cur = { p, start: t, end: t + d };
+          } else { cur.end = t + d; }
+        } else if (cur) { cur.end = t; spans.push(cur); cur = null; }
         t += d;
       });
+      if (cur) { cur.end = t; spans.push(cur); }
       return spans;
     }
 
