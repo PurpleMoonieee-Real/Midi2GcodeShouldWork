@@ -1,451 +1,423 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <meta charset="utf-8">
-  <title>Midi To Gcode Should Work</title>
-  <style>
-    :root { --bg:#ffffff; --fg:#1f2328; --card:#f6f8fa; --border:#d0d7de; --btn:#f6f8fa; --btn-hover:#ebeff4; --accent:#2f81f7; }
-    body.dark { --bg:#0d1117; --fg:#e6edf3; --card:#161b22; --border:#30363d; --btn:#21262d; --btn-hover:#30363d; }
-    body { font-family:system-ui,-apple-system,sans-serif; max-width:760px; margin:2rem auto; padding:0 1rem; background:var(--bg); color:var(--fg); transition:background .2s,color .2s; }
-    .top { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:0.5rem; }
-    #drop { border:2px dashed var(--border); border-radius:8px; padding:1rem; text-align:center; margin-bottom:0.85rem; background:var(--card); transition:background .15s,border-color .15s; }
-    #drop.over { border-color:var(--accent); }
-    .bar { margin-bottom:0.75rem; display:flex; flex-wrap:wrap; gap:0.55rem; align-items:center; }
-    button, select, input[type="number"] { background:var(--btn); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font-size:0.88rem; }
-    button { cursor:pointer; }
-    button:hover { background:var(--btn-hover); }
-    .player { display:flex; align-items:center; gap:0.65rem; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:0.55rem 0.8rem; margin-bottom:0.85rem; }
-    #seek { flex:1; cursor:pointer; accent-color:var(--accent); }
-    #vol { width:75px; cursor:pointer; accent-color:var(--accent); }
-    #timeTxt { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.82rem; min-width:86px; text-align:center; }
-    textarea { width:100%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; box-sizing:border-box; background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:0.75rem; font-size:0.85rem; }
-    #toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#da3633; color:#fff; padding:8px 16px; border-radius:6px; font-size:0.9rem; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.25); opacity:0; pointer-events:none; transition:opacity .2s; z-index:999; }
-    #toast.show { opacity:1; }
-  </style>
+<meta charset="utf-8">
+<title>Midi To Gcode Should Work</title>
+<style>
+:root { --bg:#ffffff; --fg:#1f2328; --card:#f6f8fa; --border:#d0d7de; --btn:#f6f8fa; --btn-hover:#ebeff4; --accent:#2f81f7; }
+body.dark { --bg:#0d1117; --fg:#e6edf3; --card:#161b22; --border:#30363d; --btn:#21262d; --btn-hover:#30363d; }
+body { font-family:system-ui,-apple-system,sans-serif; max-width:760px; margin:2rem auto; padding:0 1rem; background:var(--bg); color:var(--fg); transition:background .2s,color .2s; }
+.top { display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; gap:0.5rem; }
+#drop { border:2px dashed var(--border); border-radius:8px; padding:1rem; text-align:center; margin-bottom:0.85rem; background:var(--card); transition:background .15s,border-color .15s; }
+#drop.over { border-color:var(--accent); }
+.bar { margin-bottom:0.75rem; display:flex; flex-wrap:wrap; gap:0.55rem; align-items:center; }
+button, select, input[type="number"] { background:var(--btn); color:var(--fg); border:1px solid var(--border); border-radius:6px; padding:5px 10px; font-size:0.88rem; }
+button { cursor:pointer; }
+button:hover { background:var(--btn-hover); }
+.player { display:flex; align-items:center; gap:0.65rem; background:var(--card); border:1px solid var(--border); border-radius:8px; padding:0.55rem 0.8rem; margin-bottom:0.85rem; }
+#seek { flex:1; cursor:pointer; accent-color:var(--accent); }
+#vol { width:75px; cursor:pointer; accent-color:var(--accent); }
+#timeTxt { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:0.82rem; min-width:86px; text-align:center; }
+textarea { width:100%; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; box-sizing:border-box; background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:8px; padding:0.75rem; font-size:0.85rem; }
+#toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#da3633; color:#fff; padding:8px 16px; border-radius:6px; font-size:0.9rem; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.25); opacity:0; pointer-events:none; transition:opacity .2s; z-index:999; }
+#toast.show { opacity:1; }
+</style>
 </head>
 <body>
-  <div id="toast"></div>
-  <div class="top">
-    <h2 style="margin:0">Midi To Gcode Should Work</h2>
-    <div style="display:flex;gap:0.5rem">
-      <button onclick="loadDemo()" title="Load a sample Bambu melody">✨ Demo</button>
-      <button id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
-    </div>
-  </div>
-  <div id="drop">
-    <input id="fileIn" type="file" accept=".gcode,.gco,.txt,.mid,.midi" onchange="loadFile(this.files.item(0))">
-    <div style="font-size:0.85rem;opacity:0.75;margin-top:0.4rem">Drag &amp; drop or choose a Bambu <b>.gcode / .txt</b> OR a <b>.mid / .midi</b> file</div>
-  </div>
-  <div class="bar">
-    <label>Song: <select id="songSel" onchange="refreshDuration()"><option value="all">All M1006 Notes</option></select></label>
-    <label>Transpose: <input id="tr" type="number" value="0" step="12" style="width:52px"></label>
-    <label>Unit ms: <input id="ms" type="number" value="10" min="1" oninput="refreshDuration()" style="width:52px"></label>
-    <label>Motor Vol: <input id="motorVol" type="number" value="15" min="1" max="100" style="width:50px" title="Bambu L/M/N motor loudness (1-100)"></label>
-    <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Appends M18 after M1006 W to power off motors after end-of-print music">
-      <input id="endM18" type="checkbox"> End Music (M18)
-    </label>
-  </div>
-  <div class="player">
-    <button onclick="playPreview()">▶ Play</button>
-    <button onclick="stopPreview()">⏹ Stop</button>
-    <input id="seek" type="range" min="0" max="1000" value="0" oninput="scrubTo(this.value)">
-    <span id="timeTxt">0:00 / 0:00</span>
-    <select id="wave" title="Preview synth tone">
-      <option value="triangle">Synth</option>
-      <option value="sawtooth">Stepper</option>
-    </select>
-    <span title="Preview Volume" style="font-size:0.85rem">🔊</span>
-    <input id="vol" type="range" min="0" max="100" value="70">
-  </div>
-  <div class="bar">
-    <button id="copyBtn" onclick="copyGcode()">📋 Copy</button>
-    <button onclick="dlMid()" style="font-weight:600">⬇ .mid</button>
-    <button onclick="dlGcode()" style="font-weight:600">⬇ .gcode</button>
-    <button onclick="clearBox()">🗑 Clear</button>
-  </div>
-  <textarea id="gc" rows="14" oninput="scanSongs()" placeholder="Upload a .mid or .gcode file above, or paste Bambu M1006 G-code here..."></textarea>
-  <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);font-size:0.88rem;line-height:1.55;opacity:0.85">
-    <h3 style="margin:0 0 0.45rem 0;font-size:1rem">How It Works</h3>
-    <ul style="margin:0 0 0.85rem 1.2rem;padding:0">
-      <li><b>G-Code → MIDI:</b> Drop or paste any Bambu Lab <code>M1006</code> melody (from A1, A2L, P1, X1, or H2 series) to preview and export a playable <code>.mid</code> file.</li>
-      <li><b>MIDI → G-Code:</b> Upload any <code>.mid</code> file to convert up to 3 simultaneous voices (<code>A/B/L</code>, <code>C/D/M</code>, <code>E/F/N</code>) with smart overlap &amp; deep-bass handling.</li>
-      <li><b>End Music (M18):</b> Check this box for end-of-print songs so <code>M18</code> powers down your stepper motors after the melody finishes.</li>
-    </ul>
-    <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;opacity:0.75">
-      <span>100% client-side · No files ever leave your browser</span>
+<div id="toast"></div>
+<div class="top">
+<h2 style="margin:0">Midi To Gcode Should Work</h2>
+<div style="display:flex;gap:0.5rem">
+<button onclick="loadDemo()" title="Load a sample Bambu melody">✨ Demo</button>
+<button id="themeBtn" onclick="toggleTheme()">🌙 Dark Mode</button>
+</div>
+</div>
+<div id="drop">
+<input id="fileIn" type="file" accept=".gcode,.gco,.txt,.mid,.midi" onchange="loadFile(this.files.item(0))">
+<div style="font-size:0.85rem;opacity:0.75;margin-top:0.4rem">Drag &amp; drop or choose a Bambu <b>.gcode / .txt</b> OR a <b>.mid / .midi</b> file</div>
+</div>
+<div class="bar">
+<label>Song: <select id="songSel" onchange="refreshDuration()"><option value="all">All M1006 Notes</option></select></label>
+<label>Transpose: <input id="tr" type="number" value="0" step="12" style="width:52px"></label>
+<label>Unit ms: <input id="ms" type="number" value="10" min="1" oninput="refreshDuration()" style="width:52px"></label>
+<label>Motor Vol: <input id="motorVol" type="number" value="15" min="1" max="100" style="width:50px" title="Bambu L/M/N motor loudness (1-100)"></label>
+<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer" title="Appends M18 after M1006 W to power off motors after end-of-print music">
+<input id="endM18" type="checkbox"> End Music (M18)
+</label>
+</div>
+<div class="player">
+<button onclick="playPreview()">▶ Play</button>
+<button onclick="stopPreview()">⏹ Stop</button>
+<input id="seek" type="range" min="0" max="1000" value="0" oninput="scrubTo(this.value)">
+<span id="timeTxt">0:00 / 0:00</span>
+<select id="wave" title="Preview synth tone">
+<option value="triangle">Synth</option>
+<option value="sawtooth">Stepper</option>
+</select>
+<span title="Preview Volume" style="font-size:0.85rem">🔊</span>
+<input id="vol" type="range" min="0" max="100" value="70">
+</div>
+<div class="bar">
+<button id="copyBtn" onclick="copyGcode()">📋 Copy</button>
+<button onclick="dlMid()" style="font-weight:600">⬇ .mid</button>
+<button onclick="dlGcode()" style="font-weight:600">⬇ .gcode</button>
+<button onclick="clearBox()">🗑 Clear</button>
+</div>
+<textarea id="gc" rows="14" oninput="scanSongs()" placeholder="Upload a .mid or .gcode file above, or paste Bambu M1006 G-code here..."></textarea>
+<div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border);font-size:0.88rem;line-height:1.55;opacity:0.85">
+<h3 style="margin:0 0 0.45rem 0;font-size:1rem">How It Works</h3>
+<ul style="margin:0 0 0.85rem 1.2rem;padding:0">
+<li><b>G-Code → MIDI:</b> Drop or paste any Bambu Lab <code>M1006</code> melody (from A1, A2L, P1, X1, or H2 series) to preview and export a playable <code>.mid</code> file.</li>
+<li><b>MIDI → G-Code:</b> Upload any <code>.mid</code> file to convert up to 3 simultaneous voices (<code>A/B/L</code>, <code>C/D/M</code>, <code>E/F/N</code>) into Bambu stepper-music G-code.</li>
+<li><b>End Music (M18):</b> Check this box for end-of-print songs so <code>M18</code> powers down your stepper motors after the melody finishes.</li>
+</ul>
+<div style="display:flex;justify-content:space-between;align-items:center;font-size:0.82rem;opacity:0.75">
+<span>100% client-side · No files ever leave your browser</span>
       <a href="https://github.com" target="_blank" style="color:inherit">View on GitHub ↗</a>
-    </div>
-  </div>
-  <script>
-    let actx = null, baseName = 'bambu_melody', songs = [], toastTimer = null, rafId = null, playStart = 0, playOffset = 0, totalDur = 0;
-    const vlq = n => { let b = Array.of(n & 127); while (n >>= 7) b.unshift((n & 127) | 128); return b; };
-    const fmtTime = sec => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
+      <a href="https://github.com/PurpleMoonieee-Real/Midi2GcodeShouldWork" target="_blank" style="color:inherit">View on GitHub ↗</a>
+</div>
+</div>
+<script>
+let actx = null, baseName = 'bambu_melody', songs = [], toastTimer = null, rafId = null, playStart = 0, playOffset = 0, totalDur = 0;
+const vlq = n => { let b = [n & 127]; while (n >>= 7) b.unshift((n & 127) | 128); return b; };
+const fmtTime = sec => Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0');
 
-    function fitNote(n) {
-      let p = Math.round(n);
-      while (p < 36) p += 12;
-      while (p > 96) p -= 12;
-      return Math.min(127, Math.max(1, p));
-    }
+function showToast(msg) {
+const t = document.getElementById('toast');
+t.textContent = msg; t.classList.add('show');
+clearTimeout(toastTimer);
+toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
+}
 
-    function showToast(msg) {
-      const t = document.getElementById('toast');
-      t.textContent = msg; t.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => t.classList.remove('show'), 2500);
-    }
+function applyTheme(dark) {
+document.body.classList.toggle('dark', dark);
+document.getElementById('themeBtn').textContent = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
+}
+function toggleTheme() {
+const dark = !document.body.classList.contains('dark');
+localStorage.setItem('m1006_dark', dark ? '1' : '0');
+applyTheme(dark);
+}
+applyTheme(localStorage.getItem('m1006_dark') === '1');
 
-    function applyTheme(dark) {
-      document.body.classList.toggle('dark', dark);
-      document.getElementById('themeBtn').textContent = dark ? '☀️ Light Mode' : '🌙 Dark Mode';
-    }
-    function toggleTheme() {
-      const dark = !document.body.classList.contains('dark');
-      localStorage.setItem('m1006_dark', dark ? '1' : '0');
-      applyTheme(dark);
-    }
-    applyTheme(localStorage.getItem('m1006_dark') === '1');
+function loadDemo() {
+baseName = 'bambu_demo';
+document.getElementById('gc').value = [
+'; Bambu Lab M1006 Demo Chime', 'M17', 'M400', 'M1006 S1',
+'M1006 A52 B15 L15 C40 D15 M15 E0 F15 N0',
+'M1006 A56 B15 L15 C44 D15 M15 E0 F15 N0',
+'M1006 A59 B15 L15 C47 D15 M15 E0 F15 N0',
+'M1006 A64 B30 L15 C52 D30 M15 E40 F30 N15',
+'M1006 A59 B15 L15 C47 D15 M15 E0 F15 N0',
+'M1006 A64 B45 L15 C52 D45 M15 E40 F45 N15',
+'M1006 W'
+].join('\n');
+scanSongs(); autoTranspose(); playPreview();
+}
 
-    function loadDemo() {
-      baseName = 'bambu_demo';
-      document.getElementById('gc').value = [
-        '; Bambu Lab M1006 Demo Chime', 'M17', 'M400', 'M1006 S1',
-        'M1006 A52 B15 L15 C40 D15 M15 E0 F15 N0',
-        'M1006 A56 B15 L15 C44 D15 M15 E0 F15 N0',
-        'M1006 A59 B15 L15 C47 D15 M15 E0 F15 N0',
-        'M1006 A64 B30 L15 C52 D30 M15 E40 F30 N15',
-        'M1006 A59 B15 L15 C47 D15 M15 E0 F15 N0',
-        'M1006 A64 B45 L15 C52 D45 M15 E40 F45 N15',
-        'M1006 W'
-      ].join('\n');
-      scanSongs(); autoTranspose(); playPreview();
-    }
+function clearBox() {
+stopPreview();
+document.getElementById('gc').value = '';
+document.getElementById('endM18').checked = false;
+baseName = 'bambu_melody';
+scanSongs();
+}
 
-    function clearBox() {
-      stopPreview();
-      document.getElementById('gc').value = '';
-      document.getElementById('endM18').checked = false;
-      baseName = 'bambu_melody';
-      scanSongs();
-    }
+function shiftedGcode() {
+const tr = +document.getElementById('tr').value;
+const scale = (+document.getElementById('ms').value || 10) / 10;
+const mVol = Math.min(100, Math.max(1, +document.getElementById('motorVol').value || 15));
+const addM18 = document.getElementById('endM18').checked;
+const lines = document.getElementById('gc').value.split(/\r?\n/).map(line => {
+if (!/^M1006\b/i.test(line.trim()) || !/\bA\d+/i.test(line)) return line;
+return line
+.replace(/\b([ACE])(\d+)\b/gi, (full, ch, num) =>
++num > 0 ? ch.toUpperCase() + Math.min(127, Math.max(1, +num + tr)) : full
+)
+.replace(/\b([BDF])(\d+)\b/gi, (full, ch, num) =>
++num > 0 ? ch.toUpperCase() + Math.max(1, Math.round(+num * scale)) : full
+)
+.replace(/\b([LMN])(\d+)\b/gi, (full, ch, num) =>
++num > 0 ? ch.toUpperCase() + mVol : full
+);
+});
+while (lines.length && (!lines.at(-1).trim() || /^M18\b/i.test(lines.at(-1).trim()))) lines.pop();
+if (lines.length && addM18) lines.push('M18');
+return lines.join('\n');
+}
 
-    function shiftedGcode() {
-      const tr = +document.getElementById('tr').value;
-      const scale = (+document.getElementById('ms').value || 10) / 10;
-      const mVol = Math.min(100, Math.max(1, +document.getElementById('motorVol').value || 15));
-      const addM18 = document.getElementById('endM18').checked;
-      const lines = document.getElementById('gc').value.split(/\r?\n/).map(line => {
-        if (!/^M1006\b/i.test(line.trim()) || !/\bA\d+/i.test(line)) return line;
-        return line
-          .replace(/\b([ACE])(\d+)\b/gi, (full, ch, num) =>
-            +num > 0 ? ch.toUpperCase() + fitNote(+num + tr) : full
-          )
-          .replace(/\b([BDF])(\d+)\b/gi, (full, ch, num) =>
-            +num > 0 ? ch.toUpperCase() + Math.max(1, Math.round(+num * scale)) : full
-          )
-          .replace(/\b([LMN])(\d+)\b/gi, (full, ch, num) =>
-            +num > 0 ? ch.toUpperCase() + mVol : full
-          );
-      });
-      while (lines.length && (!lines.at(-1).trim() || /^M18\b/i.test(lines.at(-1).trim()))) lines.pop();
-      if (lines.length && addM18) lines.push('M18');
-      return lines.join('\n');
-    }
+function copyGcode() {
+const txt = shiftedGcode().trim();
+if (!txt) { showToast('⚠️ Nothing to Copy'); return; }
+navigator.clipboard.writeText(txt).then(() => {
+const btn = document.getElementById('copyBtn');
+btn.textContent = '✅ Copied!';
+setTimeout(() => btn.textContent = '📋 Copy', 1500);
+});
+}
 
-    function copyGcode() {
-      const txt = shiftedGcode().trim();
-      if (!txt) { showToast('⚠️ Nothing to Copy'); return; }
-      navigator.clipboard.writeText(txt).then(() => {
-        const btn = document.getElementById('copyBtn');
-        btn.textContent = '✅ Copied!';
-        setTimeout(() => btn.textContent = '📋 Copy', 1500);
-      });
-    }
+const drop = document.getElementById('drop');
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files.item(0)); };
 
-    const drop = document.getElementById('drop');
-    drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
-    drop.ondragleave = () => drop.classList.remove('over');
-    drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files.length) loadFile(e.dataTransfer.files.item(0)); };
+function autoTranspose() {
+const nums = [...document.getElementById('gc').value.matchAll(/\b[ACE](\d+)/gi)]
+.map(m => +m.at(1)).filter(n => n > 0);
+if (!nums.length) return;
+const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+document.getElementById('tr').value = Math.round((64 - avg) / 12) * 12;
+}
 
-    function autoTranspose() {
-      const nums = Array.from(document.getElementById('gc').value.matchAll(/\b[ACE](\d+)/gi))
-        .map(m => +m.at(1)).filter(n => n > 0);
-      if (!nums.length) return;
-      const minNote = Math.min(...nums);
-      const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
-      let shift = Math.round((62 - avg) / 12) * 12;
-      while (minNote + shift < 36) shift += 12;
-      document.getElementById('tr').value = shift;
-    }
+function loadFile(file) {
+if (!file) return;
+baseName = file.name.replace(/\.[^.]+$/, '') || 'bambu_melody';
+const reader = new FileReader();
+if (/\.midi?$/i.test(file.name)) {
+reader.onload = e => {
+document.getElementById('gc').value = midiToM1006(new Uint8Array(e.target.result));
+scanSongs(); autoTranspose();
+};
+reader.readAsArrayBuffer(file);
+} else {
+reader.onload = e => {
+document.getElementById('gc').value = e.target.result;
+scanSongs(true); autoTranspose();
+};
+reader.readAsText(file);
+}
+}
 
-    function loadFile(file) {
-      if (!file) return;
-      baseName = file.name.replace(/\.[^.]+$/, '') || 'bambu_melody';
-      const reader = new FileReader();
-      if (/\.midi?$/i.test(file.name)) {
-        reader.onload = e => {
-          document.getElementById('gc').value = midiToM1006(new Uint8Array(e.target.result));
-          scanSongs(); autoTranspose();
-        };
-        reader.readAsArrayBuffer(file);
-      } else {
-        reader.onload = e => {
-          document.getElementById('gc').value = e.target.result;
-          scanSongs(true); autoTranspose();
-        };
-        reader.readAsText(file);
-      }
-    }
+function midiToM1006(buf) {
+const u16 = i => (buf.at(i) << 8) | buf.at(i + 1), u32 = i => ((buf.at(i) << 24) >>> 0) + (buf.at(i + 1) << 16) + (buf.at(i + 2) << 8) + buf.at(i + 3);
+const tpqn = u16(12); let pos = 14, raw = [];
+while (pos < buf.length) {
+const type = String.fromCharCode(buf.at(pos), buf.at(pos + 1), buf.at(pos + 2), buf.at(pos + 3)), len = u32(pos + 4); pos += 8;
+if (type === 'MTrk') {
+let end = pos + len, tick = 0, run = 0;
+while (pos < end) {
+let dt = 0, b; do { b = buf.at(pos++); dt = (dt << 7) | (b & 127); } while (b & 128); tick += dt;
+let st = buf.at(pos); if (st & 128) { run = st; pos++; } else st = run;
+const cmd = st & 0xF0;
+if (cmd === 0x90 || cmd === 0x80) {
+const n = buf.at(pos++), v = buf.at(pos++);
+if ((st & 15) !== 9) raw.push({ tick, on: cmd === 0x90 && v > 0, n });
+} else if (cmd === 0xA0 || cmd === 0xB0 || cmd === 0xE0) pos += 2;
+else if (cmd === 0xC0 || cmd === 0xD0) pos += 1;
+else if (st === 0xFF) {
+const mt = buf.at(pos++); let ml = 0; do { b = buf.at(pos++); ml = (ml << 7) | (b & 127); } while (b & 128);
+if (mt === 0x51 && ml === 3) raw.push({ tick, tempo: (buf.at(pos) << 16) | (buf.at(pos + 1) << 8) | buf.at(pos + 2) });
+pos += ml;
+} else if (st === 0xF0 || st === 0xF7) {
+let sl = 0; do { b = buf.at(pos++); sl = (sl << 7) | (b & 127); } while (b & 128); pos += sl;
+}
+}
+pos = end;
+} else pos += len;
+}
+raw.sort((a, b) => a.tick - b.tick);
+let tempo = 500000, lastTick = 0, curMs = 0, notes = [], open = new Map();
+raw.forEach(e => {
+curMs += ((e.tick - lastTick) * tempo) / (tpqn * 1000); lastTick = e.tick;
+if (e.tempo) { tempo = e.tempo; return; }
+const t = Math.round(curMs);
+if (e.on) {
+if (open.has(e.n)) { const s = open.get(e.n); if (t - s >= 20) notes.push({ p: e.n, start: s, end: t }); }
+open.set(e.n, t);
+} else if (open.has(e.n)) {
+const s = open.get(e.n); open.delete(e.n);
+if (t - s >= 20) notes.push({ p: e.n, start: s, end: t });
+}
+});
+notes.sort((a, b) => a.start - b.start || b.p - a.p);
+const voices = Array.of(0, 0, 0), assigned = [];
+notes.forEach(nt => {
+let v = voices.findIndex(endT => endT <= nt.start + 15);
+if (v === -1) return;
+voices[v] = nt.end;
+assigned.push({ ...nt, v });
+});
+const pts = [...new Set(assigned.flatMap(n => [n.start, n.end]))].sort((a, b) => a - b);
+const unit = +document.getElementById('ms').value;
+let out = ['; Generated by Midi To Gcode Should Work', 'M17', 'M400', 'M1006 S1'];
+for (let i = 0; i + 1 < pts.length; i++) {
+const t0 = pts.at(i), t1 = pts.at(i + 1), dur = Math.round((t1 - t0) / unit);
+if (dur <= 0) continue;
+const mid = (t0 + t1) / 2;
+const ch = Array.of(0, 1, 2).map(v => assigned.find(n => n.v === v && n.start <= mid && n.end >= mid));
+const p = idx => ch.at(idx) ? Math.min(127, Math.max(1, ch.at(idx).p)) : 0;
+const vol = idx => ch.at(idx) ? 15 : 0;
+out.push('M1006 A' + p(0) + ' B' + dur + ' L' + vol(0) + ' C' + p(1) + ' D' + dur + ' M' + vol(1) + ' E' + p(2) + ' F' + dur + ' N' + vol(2));
+}
+out.push('M1006 W'); return out.join('\n');
+}
+function scanSongs(detectM18) {
+const raw = document.getElementById('gc').value;
+const lines = raw.split(/\r?\n/);
+if (detectM18) document.getElementById('endM18').checked = /\bM18\b/i.test(raw);
+songs = []; let cur = [];
+lines.forEach(l => {
+const s = l.trim();
+if (/^M1006\b/i.test(s)) {
+if (/^M1006\s+W\b/i.test(s)) { if (cur.length) { songs.push(cur); cur = []; } }
+else if (/A\d+/i.test(s)) { cur.push(s); }
+}
+});
+if (cur.length) songs.push(cur);
+const sel = document.getElementById('songSel');
+sel.innerHTML = '<option value="all">All M1006 Notes (' + songs.flat().length + ' lines)</option>';
+songs.forEach((sg, i) => {
+const opt = document.createElement('option');
+opt.value = i; opt.textContent = 'Melody #' + (i + 1) + ' (' + sg.length + ' notes)';
+sel.appendChild(opt);
+});
+refreshDuration();
+}
 
-    function midiToM1006(buf) {
-      const u16 = i => (buf.at(i) << 8) | buf.at(i + 1), u32 = i => ((buf.at(i) << 24) >>> 0) + (buf.at(i + 1) << 16) + (buf.at(i + 2) << 8) + buf.at(i + 3);
-      const tpqn = u16(12); let pos = 14, raw = Array.of();
-      while (pos < buf.length) {
-        const type = String.fromCharCode(buf.at(pos), buf.at(pos + 1), buf.at(pos + 2), buf.at(pos + 3)), len = u32(pos + 4); pos += 8;
-        if (type === 'MTrk') {
-          let end = pos + len, tick = 0, run = 0;
-          while (pos < end) {
-            let dt = 0, b; do { b = buf.at(pos++); dt = (dt << 7) | (b & 127); } while (b & 128); tick += dt;
-            let st = buf.at(pos); if (st & 128) { run = st; pos++; } else st = run;
-            const cmd = st & 0xF0;
-            if (cmd === 0x90 || cmd === 0x80) {
-              const n = buf.at(pos++), v = buf.at(pos++);
-              if ((st & 15) !== 9) raw.push({ tick, on: cmd === 0x90 && v > 0, n });
-            } else if (cmd === 0xA0 || cmd === 0xB0 || cmd === 0xE0) pos += 2;
-            else if (cmd === 0xC0 || cmd === 0xD0) pos += 1;
-            else if (st === 0xFF) {
-              const mt = buf.at(pos++); let ml = 0; do { b = buf.at(pos++); ml = (ml << 7) | (b & 127); } while (b & 128);
-              if (mt === 0x51 && ml === 3) raw.push({ tick, tempo: (buf.at(pos) << 16) | (buf.at(pos + 1) << 8) | buf.at(pos + 2) });
-              pos += ml;
-            } else if (st === 0xF0 || st === 0xF7) {
-              let sl = 0; do { b = buf.at(pos++); sl = (sl << 7) | (b & 127); } while (b & 128); pos += sl;
-            }
-          }
-          pos = end;
-        } else pos += len;
-      }
-      raw.sort((a, b) => a.tick - b.tick || (a.on === b.on ? 0 : a.on ? 1 : -1));
-      let tempo = 500000, lastTick = 0, curMs = 0, notes = Array.of(), open = new Map();
-      raw.forEach(e => {
-        curMs += ((e.tick - lastTick) * tempo) / (tpqn * 1000); lastTick = e.tick;
-        if (e.tempo) { tempo = e.tempo; return; }
-        const t = Math.round(curMs);
-        if (e.on) {
-          if (!open.has(e.n)) open.set(e.n, Array.of());
-          open.get(e.n).push(t);
-        } else if (open.has(e.n) && open.get(e.n).length) {
-          const s = open.get(e.n).shift();
-          if (t - s >= 15) notes.push({ p: fitNote(e.n), start: s, end: t });
-        }
-      });
-      notes.sort((a, b) => a.start - b.start || b.p - a.p);
-      const active = Array.of(null, null, null), assigned = Array.of();
-      notes.forEach(nt => {
-        let v = active.findIndex(cur => !cur || cur.end <= nt.start + 15);
-        if (v === -1) {
-          v = 0;
-          for (let i = 1; i < 3; i++) {
-            if (active.at(i).start < active.at(v).start || (active.at(i).start === active.at(v).start && active.at(i).p < active.at(v).p)) v = i;
-          }
-          if (nt.start - active.at(v).start >= 15) active.at(v).end = nt.start;
-          else assigned.splice(assigned.indexOf(active.at(v)), 1);
-        }
-        const entry = { p: nt.p, start: nt.start, end: nt.end, v };
-        active[v] = entry;
-        assigned.push(entry);
-      });
-      const pts = Array.from(new Set(assigned.flatMap(n => Array.of(n.start, n.end)))).sort((a, b) => a - b);
-      const unit = +document.getElementById('ms').value;
-      let out = Array.of('; Generated by Midi To Gcode Should Work', 'M17', 'M400', 'M1006 S1');
-      for (let i = 0; i + 1 < pts.length; i++) {
-        const t0 = pts.at(i), t1 = pts.at(i + 1), dur = Math.round((t1 - t0) / unit);
-        if (dur <= 0) continue;
-        const mid = (t0 + t1) / 2;
-        const ch = Array.of(0, 1, 2).map(v => assigned.find(n => n.v === v && n.start <= mid && n.end >= mid));
-        const p = idx => ch.at(idx) ? fitNote(ch.at(idx).p) : 0;
-        const vol = idx => ch.at(idx) ? 15 : 0;
-        out.push('M1006 A' + p(0) + ' B' + dur + ' L' + vol(0) + ' C' + p(1) + ' D' + dur + ' M' + vol(1) + ' E' + p(2) + ' F' + dur + ' N' + vol(2));
-      }
-      out.push('M1006 W'); return out.join('\n');
-    }
-    function scanSongs(detectM18) {
-      const raw = document.getElementById('gc').value;
-      const lines = raw.split(/\r?\n/);
-      if (detectM18) document.getElementById('endM18').checked = /\bM18\b/i.test(raw);
-      songs = Array.of(); let cur = Array.of();
-      lines.forEach(l => {
-        const s = l.trim();
-        if (/^M1006\b/i.test(s)) {
-          if (/^M1006\s+W\b/i.test(s)) { if (cur.length) { songs.push(cur); cur = Array.of(); } }
-          else if (/A\d+/i.test(s)) { cur.push(s); }
-        }
-      });
-      if (cur.length) songs.push(cur);
-      const sel = document.getElementById('songSel');
-      sel.innerHTML = '<option value="all">All M1006 Notes (' + songs.flat().length + ' lines)</option>';
-      songs.forEach((sg, i) => {
-        const opt = document.createElement('option');
-        opt.value = i; opt.textContent = 'Melody #' + (i + 1) + ' (' + sg.length + ' notes)';
-        sel.appendChild(opt);
-      });
-      refreshDuration();
-    }
+function activeLines() {
+const v = document.getElementById('songSel').value;
+return v === 'all' ? songs.flat() : (songs.at(+v) || []);
+}
 
-    function activeLines() {
-      const v = document.getElementById('songSel').value;
-      return v === 'all' ? songs.flat() : (songs.at(+v) || Array.of());
-    }
+function refreshDuration() {
+const ms = +document.getElementById('ms').value || 10;
+const ticks = activeLines().reduce((sum, l) => {
+const m = l.match(/\bB(\d+)/i);
+return sum + (m ? +m.at(1) : 0);
+}, 0);
+totalDur = (ticks * ms) / 1000;
+document.getElementById('seek').value = 0;
+document.getElementById('timeTxt').textContent = '0:00 / ' + fmtTime(totalDur);
+}
 
-    function refreshDuration() {
-      const ms = +document.getElementById('ms').value || 10;
-      const ticks = activeLines().reduce((sum, l) => {
-        const m = l.match(/\bB(\d+)/i);
-        return sum + (m ? +m.at(1) : 0);
-      }, 0);
-      totalDur = (ticks * ms) / 1000;
-      document.getElementById('seek').value = 0;
-      document.getElementById('timeTxt').textContent = '0:00 / ' + fmtTime(totalDur);
-    }
+function parseTrack(lines, pk, dk, vk, tr, ms) {
+let spans = [], t = 0, cur = null;
+lines.forEach(l => {
+const m = {};
+for (const x of l.matchAll(/([A-Z])(\d+)/gi)) m[x.at(1).toUpperCase()] = +x.at(2);
+const p = m[pk] ? Math.min(127, Math.max(0, m[pk] + tr)) : 0, d = (m[dk] || 0) * ms, v = m[vk] || 0;
+if (p > 0 && v > 0) {
+if (!cur || cur.p !== p) {
+if (cur) { cur.end = t; spans.push(cur); }
+cur = { p, start: t, end: t + d };
+} else { cur.end = t + d; }
+} else if (cur) { cur.end = t; spans.push(cur); cur = null; }
+t += d;
+});
+if (cur) { cur.end = t; spans.push(cur); }
+return spans;
+}
 
-    function parseTrack(lines, pk, dk, vk, tr, ms) {
-      let spans = Array.of(), t = 0, cur = null;
-      lines.forEach(l => {
-        const m = {};
-        for (const x of l.matchAll(/([A-Z])(\d+)/gi)) m[x.at(1).toUpperCase()] = +x.at(2);
-        const p = m[pk] ? fitNote(m[pk] + tr) : 0, d = (m[dk] || 0) * ms, v = m[vk] || 0;
-        if (p > 0 && v > 0) {
-          if (!cur || cur.p !== p) {
-            if (cur) { cur.end = t; spans.push(cur); }
-            cur = { p, start: t, end: t + d };
-          } else { cur.end = t + d; }
-        } else if (cur) { cur.end = t; spans.push(cur); cur = null; }
-        t += d;
-      });
-      if (cur) { cur.end = t; spans.push(cur); }
-      return spans;
-    }
+function stopPreview(keepPos) {
+if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+if (actx) { actx.close(); actx = null; }
+if (!keepPos) {
+playOffset = 0;
+document.getElementById('seek').value = 0;
+document.getElementById('timeTxt').textContent = '0:00 / ' + fmtTime(totalDur);
+}
+}
 
-    function stopPreview(keepPos) {
-      if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
-      if (actx) { actx.close(); actx = null; }
-      if (!keepPos) {
-        playOffset = 0;
-        document.getElementById('seek').value = 0;
-        document.getElementById('timeTxt').textContent = '0:00 / ' + fmtTime(totalDur);
-      }
-    }
+function scrubTo(val) {
+const targetSec = (val / 1000) * totalDur;
+const wasPlaying = !!actx;
+stopPreview(true);
+playOffset = targetSec;
+document.getElementById('timeTxt').textContent = fmtTime(targetSec) + ' / ' + fmtTime(totalDur);
+if (wasPlaying) playPreview(targetSec);
+}
 
-    function scrubTo(val) {
-      const targetSec = (val / 1000) * totalDur;
-      const wasPlaying = !!actx;
-      stopPreview(true);
-      playOffset = targetSec;
-      document.getElementById('timeTxt').textContent = fmtTime(targetSec) + ' / ' + fmtTime(totalDur);
-      if (wasPlaying) playPreview(targetSec);
-    }
+async function playPreview(offsetSec) {
+const startAt = typeof offsetSec === 'number' ? offsetSec : playOffset;
+stopPreview(true); scanSongs();
+const lines = activeLines();
+if (!lines.length) { showToast('⚠️ Nothing to Play'); return; }
+actx = new (window.AudioContext || window.webkitAudioContext)();
+await actx.resume();
+const master = actx.createGain();
+const volSlider = document.getElementById('vol');
+master.gain.value = (volSlider.value / 100) * 0.25;
+volSlider.oninput = () => { if (master) master.gain.value = (volSlider.value / 100) * 0.25; };
+master.connect(actx.destination);
 
-    async function playPreview(offsetSec) {
-      const startAt = typeof offsetSec === 'number' ? offsetSec : playOffset;
-      stopPreview(true); scanSongs();
-      const lines = activeLines();
-      if (!lines.length) { showToast('⚠️ Nothing to Play'); return; }
-      actx = new (window.AudioContext || window.webkitAudioContext)();
-      await actx.resume();
-      const master = actx.createGain();
-      const volSlider = document.getElementById('vol');
-      master.gain.value = (volSlider.value / 100) * 0.25;
-      volSlider.oninput = () => { if (master) master.gain.value = (volSlider.value / 100) * 0.25; };
-      master.connect(actx.destination);
+const tr = +document.getElementById('tr').value, ms = +document.getElementById('ms').value;
+const wave = document.getElementById('wave').value;
+const t0 = actx.currentTime + 0.05;
+playStart = t0 - startAt;
 
-      const tr = +document.getElementById('tr').value, ms = +document.getElementById('ms').value;
-      const wave = document.getElementById('wave').value;
-      const t0 = actx.currentTime + 0.05;
-      playStart = t0 - startAt;
+[['A','B','L'],['C','D','M'],['E','F','N']].forEach(([pk, dk, vk]) => {
+const spans = parseTrack(lines, pk, dk, vk, tr, ms);
+if (!spans.length) return;
+const osc = actx.createOscillator(), gain = actx.createGain();
+osc.type = wave;
+gain.gain.setValueAtTime(0, t0);
+spans.forEach(s => {
+const sSec = s.start / 1000, eSec = s.end / 1000;
+if (eSec <= startAt) return;
+const st = t0 + Math.max(0, sSec - startAt);
+const en = Math.max(st + 0.03, t0 + (eSec - startAt));
+osc.frequency.setValueAtTime(440 * Math.pow(2, (s.p - 69) / 12), st);
+gain.gain.setValueAtTime(0.001, st);
+gain.gain.linearRampToValueAtTime(0.5, st + 0.015);
+gain.gain.setValueAtTime(0.42, Math.max(st + 0.016, en - 0.02));
+gain.gain.linearRampToValueAtTime(0.0001, en);
+});
+osc.connect(gain); gain.connect(master);
+osc.start(t0);
+osc.stop(t0 + Math.max(0.05, totalDur - startAt + 0.05));
+});
 
-      Array.of(Array.of('A','B','L'), Array.of('C','D','M'), Array.of('E','F','N')).forEach(cfg => {
-        const spans = parseTrack(lines, cfg.at(0), cfg.at(1), cfg.at(2), tr, ms);
-        if (!spans.length) return;
-        const osc = actx.createOscillator(), subHarm = actx.createOscillator(), gain = actx.createGain(), subGain = actx.createGain();
-        osc.type = wave;
-        subHarm.type = 'sine';
-        gain.gain.setValueAtTime(0, t0);
-        subGain.gain.setValueAtTime(0, t0);
-        spans.forEach(s => {
-          const sSec = s.start / 1000, eSec = s.end / 1000;
-          if (eSec <= startAt) return;
-          const st = t0 + Math.max(0, sSec - startAt);
-          const en = Math.max(st + 0.03, t0 + (eSec - startAt));
-          const freq = 440 * Math.pow(2, (s.p - 69) / 12);
-          osc.frequency.setValueAtTime(freq, st);
-          subHarm.frequency.setValueAtTime(freq * 2, st);
-          const bassBoost = s.p < 52 ? 0.35 : 0.05;
-          gain.gain.setValueAtTime(0.001, st);
-          gain.gain.linearRampToValueAtTime(0.5, st + 0.015);
-          gain.gain.setValueAtTime(0.42, Math.max(st + 0.016, en - 0.02));
-          gain.gain.linearRampToValueAtTime(0.0001, en);
-          subGain.gain.setValueAtTime(0.001, st);
-          subGain.gain.linearRampToValueAtTime(bassBoost, st + 0.015);
-          subGain.gain.linearRampToValueAtTime(0.0001, en);
-        });
-        osc.connect(gain); gain.connect(master);
-        subHarm.connect(subGain); subGain.connect(master);
-        const stopAt = t0 + Math.max(0.05, totalDur - startAt + 0.05);
-        osc.start(t0); osc.stop(stopAt);
-        subHarm.start(t0); subHarm.stop(stopAt);
-      });
+const tick = () => {
+if (!actx) return;
+const cur = Math.min(totalDur, Math.max(0, actx.currentTime - playStart));
+document.getElementById('seek').value = totalDur > 0 ? Math.round((cur / totalDur) * 1000) : 0;
+document.getElementById('timeTxt').textContent = fmtTime(cur) + ' / ' + fmtTime(totalDur);
+if (cur >= totalDur) { stopPreview(); return; }
+rafId = requestAnimationFrame(tick);
+};
+rafId = requestAnimationFrame(tick);
+}
 
-      const tick = () => {
-        if (!actx) return;
-        const cur = Math.min(totalDur, Math.max(0, actx.currentTime - playStart));
-        document.getElementById('seek').value = totalDur > 0 ? Math.round((cur / totalDur) * 1000) : 0;
-        document.getElementById('timeTxt').textContent = fmtTime(cur) + ' / ' + fmtTime(totalDur);
-        if (cur >= totalDur) { stopPreview(); return; }
-        rafId = requestAnimationFrame(tick);
-      };
-      rafId = requestAnimationFrame(tick);
-    }
+function dlMid() {
+scanSongs();
+const lines = activeLines();
+if (!lines.length) { showToast('⚠️ File Empty, Not Downloaded'); return; }
+const tr = +document.getElementById('tr').value, ms = +document.getElementById('ms').value;
+const tracks = [[0, 0xFF, 0x51, 0x03, 0x07, 0x53, 0x00, 0, 0xFF, 0x2F, 0x00]];
+[[0,'A','B','L'],[1,'C','D','M'],[2,'E','F','N']].forEach(([ch, pk, dk, vk]) => {
+let ev = [];
+parseTrack(lines, pk, dk, vk, tr, ms).forEach(s => {
+ev.push([s.start, [0x90 | ch, s.p, 80]], [s.end, [0x80 | ch, s.p, 0]]);
+});
+if (!ev.length) return;
+ev.sort((a, b) => a.at(0) - b.at(0) || (a.at(1).at(0) & 0xF0) - (b.at(1).at(0) & 0xF0));
+let data = [], last = 0;
+ev.forEach(([et, msg]) => { data.push(...vlq(et - last), ...msg); last = et; });
+data.push(0, 0xFF, 0x2F, 0x00);
+tracks.push(data);
+});
+if (tracks.length <= 1) { showToast('⚠️ File Empty, Not Downloaded'); return; }
+const bytes = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, 1, 0xE0];
+tracks.forEach(d => bytes.push(0x4D, 0x54, 0x72, 0x6B, (d.length >> 24) & 255, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d));
+saveBlob(new Uint8Array(bytes), 'audio/midi', baseName + '.mid');
+}
 
-    function dlMid() {
-      scanSongs();
-      const lines = activeLines();
-      if (!lines.length) { showToast('⚠️ File Empty, Not Downloaded'); return; }
-      const tr = +document.getElementById('tr').value, ms = +document.getElementById('ms').value;
-      const tracks = Array.of(Array.of(0, 0xFF, 0x51, 0x03, 0x07, 0x53, 0x00, 0, 0xFF, 0x2F, 0x00));
-      Array.of(Array.of(0,'A','B','L'), Array.of(1,'C','D','M'), Array.of(2,'E','F','N')).forEach(cfg => {
-        const ch = cfg.at(0);
-        let ev = Array.of();
-        parseTrack(lines, cfg.at(1), cfg.at(2), cfg.at(3), tr, ms).forEach(s => {
-          ev.push(Array.of(s.start, Array.of(0x90 | ch, s.p, 80)), Array.of(s.end, Array.of(0x80 | ch, s.p, 0)));
-        });
-        if (!ev.length) return;
-        ev.sort((a, b) => a.at(0) - b.at(0) || (a.at(1).at(0) & 0xF0) - (b.at(1).at(0) & 0xF0));
-        let data = Array.of(), last = 0;
-        ev.forEach(item => { data.push(...vlq(item.at(0) - last), ...item.at(1)); last = item.at(0); });
-        data.push(0, 0xFF, 0x2F, 0x00);
-        tracks.push(data);
-      });
-      if (tracks.length <= 1) { showToast('⚠️ File Empty, Not Downloaded'); return; }
-      const bytes = Array.of(0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 1, 0, tracks.length, 1, 0xE0);
-      tracks.forEach(d => bytes.push(0x4D, 0x54, 0x72, 0x6B, (d.length >> 24) & 255, (d.length >> 16) & 255, (d.length >> 8) & 255, d.length & 255, ...d));
-      saveBlob(new Uint8Array(bytes), 'audio/midi', baseName + '.mid');
-    }
+function dlGcode() {
+const txt = shiftedGcode().trim();
+if (!txt) { showToast('⚠️ File Empty, Not Downloaded'); return; }
+saveBlob(txt, 'text/plain', baseName + '.gcode');
+}
 
-    function dlGcode() {
-      const txt = shiftedGcode().trim();
-      if (!txt) { showToast('⚠️ File Empty, Not Downloaded'); return; }
-      saveBlob(txt, 'text/plain', baseName + '.gcode');
-    }
-
-    function saveBlob(data, type, name) {
-      if (!data || (data.byteLength !== undefined && data.byteLength <= 35) || (typeof data === 'string' && !data.trim())) {
-        showToast('⚠️ File Empty, Not Downloaded');
-        return;
-      }
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(Array.of(data), { type }));
-      a.download = name;
-      a.click();
-    }
-  </script>
+function saveBlob(data, type, name) {
+if (!data || (data.byteLength !== undefined && data.byteLength <= 35) || (typeof data === 'string' && !data.trim())) {
+showToast('⚠️ File Empty, Not Downloaded');
+return;
+}
+const a = document.createElement('a');
+a.href = URL.createObjectURL(new Blob([data], { type }));
+a.download = name;
+a.click();
+}
+</script>
 </body>
 </html>
